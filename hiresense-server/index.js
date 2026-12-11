@@ -21,6 +21,9 @@ const PDF_MAGIC = Buffer.from("%PDF-");
 const NOT_A_PDF_MESSAGE =
   "The uploaded file is not a readable PDF. Please upload your resume as a PDF.";
 
+const MAX_JOB_TITLE_CHARS = 200;
+const MAX_JOB_DESC_CHARS = 20000;
+
 const isPdf = (buffer) =>
   buffer.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC);
 
@@ -51,7 +54,13 @@ app.clearAnalyzeCache = () => cache.clear();
 
 app.post("/api/analyze", uploadResume, async (req, res) => {
   try {
-    const { jobTitle, jobDesc } = req.body;
+    const fields = validateJobFields(req.body);
+    
+    if (fields.error) {
+      return res.status(400).json({ error: fields.error });
+    }
+
+    const { jobTitle, jobDesc } = fields;
 
     if (!req.file || !req.file.buffer) {
       return res.status(400).json({ error: "Resume file missing or not uploaded." });
@@ -137,6 +146,30 @@ Return results in Markdown format.
     res.status(500).json({ error: "AI processing failed." });
   }
 });
+
+const validateJobFields = (body) => {
+  const { jobTitle, jobDesc } = body;
+
+  if (typeof jobTitle !== "string" || jobTitle.trim() == "") {
+    return { error: "jobTitle is required."};
+  }
+
+  if (jobTitle.trim().length > MAX_JOB_TITLE_CHARS) {
+    return { error: `jobTitle must be at most ${MAX_JOB_TITLE_CHARS} characters.`};
+  }
+
+  if (jobDesc !== undefined) {
+    if (typeof jobDesc !== "string") {
+      return { error: "jobDesc must be a string."};
+    }
+
+    if (jobDesc.length > MAX_JOB_DESC_CHARS) {
+      return { error: "jobDesc must be at most 20,000 characters."};
+    }
+  }
+
+  return { jobTitle : jobTitle, jobDesc : jobDesc ?? "" };
+}
 
 app.get("/api/test", async (req, res) => {
   try {

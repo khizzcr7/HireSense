@@ -43,6 +43,12 @@ const buildPdf = (text) => {
   return Buffer.from(pdf, "latin1");
 };
 
+const analyzeWith = (fields, file = buildPdf("Sam Shade - Junior Java Developer"), filename = "SamResume.pdf") => {
+  const req = request(app).post("/api/analyze");
+  Object.entries(fields).forEach(([key, value]) => req.field(key, value));
+  return req.attach("resume", file, { filename, contentType: "application/pdf" });
+};
+
 const analyze = (file, { field = "resume", filename = "resume.pdf" } = {}) =>
   request(app)
     .post("/api/analyze")
@@ -56,7 +62,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   app.clearAnalyzeCache();
-  mockGenerateContent.mockReset();
+  mockGenerateContent.mockClear();
   mockGenerateContent.mockResolvedValue({ text: "## Mock feedback" });
 });
 
@@ -156,5 +162,70 @@ describe("POST /api/analyze upload validation", () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Resume file missing or not uploaded.");
     expect(mockGenerateContent).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/analyze job field validation", () => {
+  const expectRejected = (res, field) => {
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(field);
+    expect(mockGenerateContent).not.toHaveBeenCalled();
+  };
+  
+  test("rejects a missing job title", async () => {
+    expectRejected(await analyzeWith({}), "jobTitle");
+  });
+
+  test("rejects an empty job title", async () => {
+    expectRejected(await analyzeWith({ jobTitle: "" }), "jobTitle");
+  });
+
+  test("rejects job title with whitespace", async () => {
+    expectRejected(await analyzeWith({ jobTitle: "   "}), "jobTitle");
+  });
+
+  test("rejects job title with over 200 characters", async () => {
+    expectRejected(await analyzeWith({ jobTitle: "testTitle".repeat(23) }), "jobTitle");
+  });
+
+  test("accepts a job title with exactly 200 characters", async () => {
+    const res = await analyzeWith({ jobTitle: "Test".repeat(50)});
+    expect(res.status).toBe(200);
+  });
+
+  test("accepts a job title after trimming length", async () => {
+    const res = await analyzeWith({ jobTitle: `   ${"abcd".repeat(50)}   `});
+    expect(res.status).toBe(200);
+  })
+
+  test("rejects job description with over 20,000 characters", async () => {
+    expectRejected(await analyzeWith({ jobTitle: "Dev", jobDesc: "a".repeat(20001) }), "jobDesc");
+  });
+
+  test("rejects a multi-megabyte jobDesc, naming the field", async () => {
+    expectRejected(await analyzeWith({ jobTitle: "Dev", jobDesc: "overMB".repeat(2 * MB) }), "Invalid");
+  });  
+
+  test("accepts a job description with exactly 20,000 characters", async () => {
+    const res = await analyzeWith({ jobTitle: "Software Engineer", jobDesc: "a".repeat(20000) });
+    expect(res.status).toBe(200);
+  });
+
+  test("accepts a job description omitted", async () => {
+    const res = await analyzeWith({ jobTitle: "Cloud Engineer"});
+    expect(res.status).toBe(200);
+    const prompt = mockGenerateContent.mock.calls[0][0].contents[0].parts[0].text;
+    expect(prompt).toContain("Job Description: N/A");
+  });
+
+  test("validate job fields before checking the PDF", async () => {
+    const res = await analyzeWith(
+      { jobTitle: "" },
+      Buffer.from("not a pdf"),
+      "resume.txt"
+    );
+
+    console.info(typeof res, res?.constructor?.name, Object.keys(res ?? {}));
+    expectRejected(res, "jobTitle");
   });
 });
