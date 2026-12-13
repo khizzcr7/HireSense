@@ -224,8 +224,6 @@ describe("POST /api/analyze job field validation", () => {
       Buffer.from("not a pdf"),
       "resume.txt"
     );
-
-    console.info(typeof res, res?.constructor?.name, Object.keys(res ?? {}));
     expectRejected(res, "jobTitle");
   });
 });
