@@ -38,7 +38,6 @@ describe("CORS allowlist", () => {
   test("ALLOWED_ORIGINS changes behaviour without a code change", async () => {
     const app = loadApp("https://a.com, https://b.com");
     const ok = await request(app).get("/api/health").set("Origin", "https://b.com");
-    console.info(ok.status, ok.headers, process.env.ALLOWED_ORIGINS);
     expect(acao(ok)).toBe("https://b.com");
     const blocked = await request(app).get("/api/health").set("Origin", "http://localhost:5173");
     expect(acao(blocked)).toBeUndefined();
