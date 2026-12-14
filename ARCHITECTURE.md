@@ -134,9 +134,7 @@ not, because no key was available.
 7. **No tests, no error boundaries.** No test runner on either side. Client errors are
    `alert("Something went wrong.")` and the server's error message is swallowed. Stale
    feedback from a previous analysis stays on screen while a new one loads.
-8. **Wide-open CORS.** `app.use(cors())` with no origin restriction. Fine for local dev,
-   wrong for anything public.
-9. **No score, no history.** The product concept promises a match rating; the code has
+8. **No score, no history.** The product concept promises a match rating; the code has
    none. Results are not saved anywhere.
 
 ## Where to start
@@ -145,8 +143,7 @@ If you are picking your first issue, the intended order is roughly:
 
 1. **Server validation (#1, #2)** — small, self-contained, instantly verifiable.
 2. **API URL from env (#9)** — small, unblocks every deployed scenario.
-3. **Health endpoint (#3)** — small, makes the server operable.
-4. Then the bigger ones: structured output (#4), export to PDF (#10), test suites
+3. Then the bigger ones: structured output (#4), export to PDF (#10), test suites
    (#7, #14).
 
 Browse the open issues on GitHub for the full list and `CONTRIBUTING.md` for how to work.
